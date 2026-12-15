@@ -1,6 +1,7 @@
 {
   "interval_seconds": 30,
   "timeout_seconds": 2,
+  "fail_threshold": 3,
   "hosts": [
     {"name": "свитч подвал", "host": "192.168.1.10"},
     "1.1.1.1"

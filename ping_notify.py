@@ -36,10 +36,13 @@ def load_config(path: Path) -> dict:
     hosts = _parse_hosts(cfg.get("hosts"))
     interval = cfg.get("interval_seconds", 30)
     timeout = cfg.get("timeout_seconds", 2)
+    fail_threshold = cfg.get("fail_threshold", 3)
     if not isinstance(interval, (int, float)) or interval <= 0:
         raise ValueError("config 'interval_seconds' must be a positive number")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("config 'timeout_seconds' must be a positive number")
+    if isinstance(fail_threshold, bool) or not isinstance(fail_threshold, int) or fail_threshold < 1:
+        raise ValueError("config 'fail_threshold' must be a positive integer")
     telegram = cfg.get("telegram") or {}
     if not isinstance(telegram, dict):
         raise ValueError("config 'telegram' must be an object")
@@ -47,6 +50,7 @@ def load_config(path: Path) -> dict:
         "hosts": hosts,
         "interval_seconds": interval,
         "timeout_seconds": timeout,
+        "fail_threshold": fail_threshold,
         "discord_webhook": (cfg.get("discord_webhook") or "").strip(),
         "telegram": telegram,
     }
@@ -103,20 +107,22 @@ def notify(cfg: dict, message: str) -> None:
             print(f"[error] Telegram notify failed: {e}", file=sys.stderr)
 
 
-def check_once(cfg: dict, down_hosts: set[str]) -> None:
+def check_once(cfg: dict, fail_counts: dict[str, int]) -> None:
     # shortcut: sequential pings, switch to ThreadPoolExecutor if monitoring >10 hosts
+    threshold = cfg["fail_threshold"]
     for host, label in cfg["hosts"]:
         if is_host_up(host, cfg["timeout_seconds"]):
-            if host in down_hosts:
-                down_hosts.discard(host)
+            if fail_counts.pop(host, 0) >= threshold:
                 msg = f"Host back online: {label}"
                 print(f"[ok] {msg}", file=sys.stderr)
                 notify(cfg, msg)
-        elif host not in down_hosts:
-            down_hosts.add(host)
-            msg = f"Host unreachable: {label}"
-            print(f"[alert] {msg}", file=sys.stderr)
-            notify(cfg, msg)
+        else:
+            count = fail_counts.get(host, 0) + 1
+            fail_counts[host] = count
+            if count == threshold:
+                msg = f"Host unreachable: {label}"
+                print(f"[alert] {msg}", file=sys.stderr)
+                notify(cfg, msg)
 
 
 def main() -> int:
@@ -127,12 +133,12 @@ def main() -> int:
         print(f"Failed to load {config_path}: {e}", file=sys.stderr)
         return 1
 
-    down_hosts: set[str] = set()
+    fail_counts: dict[str, int] = {}
     print(f"Monitoring {len(cfg['hosts'])} host(s) every {cfg['interval_seconds']}s...")
     try:
         while True:
             started = time.monotonic()
-            check_once(cfg, down_hosts)
+            check_once(cfg, fail_counts)
             sleep_for = cfg["interval_seconds"] - (time.monotonic() - started)
             if sleep_for > 0:
                 time.sleep(sleep_for)
