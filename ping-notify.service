@@ -1,0 +1,15 @@
+[Unit]
+Description=Ping Notify Host Monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ping-notify
+WorkingDirectory=/opt/ping-notify
+ExecStart=/usr/bin/python3 -u /opt/ping-notify/ping_notify.py /opt/ping-notify/config.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

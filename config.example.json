@@ -1,0 +1,13 @@
+{
+  "interval_seconds": 30,
+  "timeout_seconds": 2,
+  "hosts": [
+    {"name": "свитч подвал", "host": "192.168.1.10"},
+    "1.1.1.1"
+  ],
+  "discord_webhook": "https://discord.com/api/webhooks/YOUR_ID/YOUR_TOKEN",
+  "telegram": {
+    "bot_token": "123456789:YOUR_BOT_TOKEN",
+    "chat_id": "YOUR_CHAT_ID"
+  }
+}
